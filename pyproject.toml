@@ -1,0 +1,16 @@
+[project]
+name = "dpcache-course-project"
+version = "0.1.0"
+description = "DPCache key-step selection as a dynamic programming course project"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "matplotlib>=3.6",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["dpcache"]

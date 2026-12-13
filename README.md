@@ -222,3 +222,40 @@ $$
 Therefore, $D[4,2]=3$ and $P[4,2]=3$. The terminal state is $D[5,0]=D[4,2]+C[3,2,0]=4$, so $(6,5,3,2)$ is selected. This example only illustrates the state transition; the paper's experiments use $T=50$ and $M=3$.
 
 ## Our Work
+
+This repository implements the offline key-step selection of DPCache. It keeps the path-aware cost tensor and the dynamic programming algorithms. It does not implement the diffusion model, train a network, or reproduce the paper's image and video experiments. The cost tensor is built from synthetic feature trajectories with a linear extrapolation predictor. The report and slides are in Chinese.
+
+### Quick Start
+
+Run the unit tests:
+
+```bash
+python3 -m unittest discover -s tests -t . -v
+```
+
+Run the hand-computed example and the compressed-state counterexample:
+
+```bash
+python3 -m scripts.demo
+```
+
+Run the experiments and write `results/summary.json` and the figures under `results/figures/`:
+
+```bash
+python3 -m scripts.experiment
+```
+
+### Algorithm Map
+
+| Course topic | File | Function |
+| --- | --- | --- |
+| Dynamic programming | `dpcache/dp.py` | `select_key_steps_paper`, `select_key_steps_exact` |
+| Greedy algorithms | `dpcache/baselines.py` | `greedy_schedule` |
+| Brute force | `dpcache/baselines.py` | `brute_force_schedule` |
+| Path-aware cost | `dpcache/cost.py` | `build_cost_tensor` |
+
+### Results
+
+The paper's $O(KT^2)$ dynamic program keeps one best prefix per state. The exact dynamic program uses the state $(m,i,j)$ and runs in $O(KT^3)$. On the counterexample with $T=6$, $K=4$, and $M=2$, the paper algorithm returns $(6,5,4,2)$ with cost 100, while the exact algorithm and brute force return $(6,5,3,2)$ with cost 1. On 1000 random monotone cost tensors, the two algorithms differ in 171 cases. On a synthetic trajectory with $T=20$, the paper and exact algorithms return the same schedule, and the greedy baseline is worse. The exact algorithm takes 0.24 seconds at $T=120$ with $K=10$.
+
+The full analysis is in `report/report.md`. The presentation is in `slides/slides.pptx`. The source of the presentation is `slides/slides.md`.
