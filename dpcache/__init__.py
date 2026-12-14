@@ -1,4 +1,4 @@
-from .baselines import brute_force_schedule, greedy_schedule
+from .baselines import brute_force_schedule, greedy_schedule, uniform_schedule
 from .cost import build_cost_tensor, linear_predictor
 from .dp import Schedule, schedule_cost, select_key_steps_exact, select_key_steps_paper
 from .synthetic import make_calibration_set
@@ -13,4 +13,5 @@ __all__ = [
     "schedule_cost",
     "select_key_steps_exact",
     "select_key_steps_paper",
+    "uniform_schedule",
 ]

@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from dpcache.baselines import brute_force_schedule, greedy_schedule
+from dpcache.baselines import brute_force_schedule, greedy_schedule, uniform_schedule
 from dpcache.cost import build_cost_tensor, linear_predictor
 from dpcache.dp import select_key_steps_exact, select_key_steps_paper
 from dpcache.examples import counterexample_cost, readme_example_cost
@@ -49,6 +49,7 @@ def run_examples():
         cost, T, K, M = builder()
         entry = {}
         for method_name, method in (
+            ("uniform", uniform_schedule),
             ("greedy", greedy_schedule),
             ("paper", select_key_steps_paper),
             ("exact", select_key_steps_exact),
@@ -94,6 +95,7 @@ def run_synthetic():
     build_seconds = time.perf_counter() - start
     entry = {"T": T, "K": K, "M": M, "cost_tensor_seconds": build_seconds, "methods": {}}
     for method_name, method in (
+        ("uniform", uniform_schedule),
         ("greedy", greedy_schedule),
         ("paper", select_key_steps_paper),
         ("exact", select_key_steps_exact),
@@ -101,6 +103,36 @@ def run_synthetic():
     ):
         entry["methods"][method_name] = schedule_dict(method(cost, T, K, M))
     return entry, cost, features
+
+
+def run_baseline_sweep(trials=20):
+    """在多个合成轨迹上比较固定调度、贪心与两种动态规划。"""
+    T, K, M = 20, 8, 3
+    rows = []
+    for seed in range(trials):
+        features = make_calibration_set(T, dim=8, n_samples=8, seed=seed)
+        cost = build_cost_tensor(features, linear_predictor)
+        row = {"seed": seed}
+        for method_name, method in (
+            ("uniform", uniform_schedule),
+            ("greedy", greedy_schedule),
+            ("paper", select_key_steps_paper),
+            ("exact", select_key_steps_exact),
+        ):
+            row[method_name] = method(cost, T, K, M).cost
+        rows.append(row)
+    names = ("uniform", "greedy", "paper", "exact")
+    return {
+        "T": T,
+        "K": K,
+        "M": M,
+        "trials": trials,
+        "rows": rows,
+        "means": {name: float(np.mean([row[name] for row in rows])) for name in names},
+        "paper_better_uniform": sum(row["paper"] < row["uniform"] - 1e-9 for row in rows),
+        "paper_better_greedy": sum(row["paper"] < row["greedy"] - 1e-9 for row in rows),
+        "paper_equals_exact": sum(abs(row["paper"] - row["exact"]) < 1e-9 for row in rows),
+    }
 
 
 def measure_runtime(method, cost, T, K, M, repeats=3):
@@ -201,11 +233,30 @@ def plot_failure_rates(stress, path):
     plt.close(fig)
 
 
+def plot_baseline_comparison(sweep, path):
+    """绘制多个合成轨迹上的平均代价。"""
+    names = ("uniform", "greedy", "paper", "exact")
+    labels = ["uniform", "greedy", "paper DP", "exact DP"]
+    values = [sweep["means"][name] for name in names]
+    colors = ["#8e44ad", "#e67e22", "#c0392b", "#2980b9"]
+    fig, ax = plt.subplots(figsize=(5.0, 3.2))
+    bars = ax.bar(labels, values, color=colors)
+    for bar, value in zip(bars, values):
+        ax.text(bar.get_x() + bar.get_width() / 2.0, bar.get_height(), f"{value:.2f}", ha="center", va="bottom")
+    ax.set_ylabel("mean cost")
+    ax.set_title(f"{sweep['trials']} synthetic trajectories")
+    ax.grid(True, axis="y", alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
 def plot_synthetic_schedule(features, methods, T, path):
     """绘制合成轨迹与各方法选出的关键步。"""
     fig, ax = plt.subplots(figsize=(6.0, 3.5))
     ax.plot(range(T + 1), features[0, :, 0], color="#2c3e50", linewidth=1.5, label="feature 0")
     styles = {
+        "uniform": ("^", 6.0, "#8e44ad"),
         "greedy": ("o", 6.0, "#e67e22"),
         "paper": ("s", 7.0, "#c0392b"),
         "exact": ("D", 6.0, "#2980b9"),
@@ -230,6 +281,7 @@ def main():
     FIGURES.mkdir(parents=True, exist_ok=True)
     summary = {
         "examples": run_examples(),
+        "baseline_sweep": run_baseline_sweep(),
         "stress": run_stress_test(),
     }
     synthetic, _, features = run_synthetic()
@@ -241,6 +293,7 @@ def main():
     plot_runtime_vs_T(summary["scaling_T"], FIGURES / "runtime_vs_T.png")
     plot_runtime_vs_K(summary["scaling_K"], FIGURES / "runtime_vs_K.png")
     plot_failure_rates(summary["stress"], FIGURES / "failure_rates.png")
+    plot_baseline_comparison(summary["baseline_sweep"], FIGURES / "baseline_comparison.png")
     plot_synthetic_schedule(
         features,
         summary["synthetic"]["methods"],

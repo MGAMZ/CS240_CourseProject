@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from dpcache.baselines import brute_force_schedule, greedy_schedule
+from dpcache.baselines import brute_force_schedule, greedy_schedule, uniform_schedule
 from dpcache.dp import select_key_steps_exact, select_key_steps_paper
 
 
@@ -86,7 +86,7 @@ class TestScheduleValidity(unittest.TestCase):
     def test_steps_are_valid(self):
         rng = np.random.default_rng(7)
         cost = random_monotone_cost(8, rng)
-        for method in (greedy_schedule, select_key_steps_paper, select_key_steps_exact):
+        for method in (uniform_schedule, greedy_schedule, select_key_steps_paper, select_key_steps_exact):
             schedule = method(cost, 8, 5, 3)
             self.assertEqual(len(schedule.steps), 5)
             self.assertEqual(schedule.steps[0], 8)
@@ -95,6 +95,14 @@ class TestScheduleValidity(unittest.TestCase):
             for index in range(4):
                 self.assertGreater(schedule.steps[index], schedule.steps[index + 1])
             self.assertGreater(schedule.steps[-1], 0)
+
+
+class TestUniformSchedule(unittest.TestCase):
+    def test_steps_are_evenly_spaced(self):
+        rng = np.random.default_rng(11)
+        cost = random_monotone_cost(20, rng)
+        schedule = uniform_schedule(cost, 20, 8, 3)
+        self.assertEqual(schedule.steps, [20, 19, 18, 15, 12, 9, 6, 3])
 
 
 class TestParameterValidation(unittest.TestCase):

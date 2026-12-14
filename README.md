@@ -223,7 +223,7 @@ Therefore, $D[4,2]=3$ and $P[4,2]=3$. The terminal state is $D[5,0]=D[4,2]+C[3,2
 
 ## Our Work
 
-This repository implements the offline key-step selection of DPCache. It keeps the path-aware cost tensor and the dynamic programming algorithms. It does not implement the diffusion model, train a network, or reproduce the paper's image and video experiments. The cost tensor is built from synthetic feature trajectories with a linear extrapolation predictor. The report and slides are in Chinese.
+This repository implements the offline key-step selection of DPCache: the path-aware cost tensor, the paper's dynamic program, and an exact dynamic program. The cost tensor is built from synthetic feature trajectories with a linear extrapolation predictor, so the algorithm can be studied without running a diffusion model. The report and slides are in Chinese.
 
 ### Quick Start
 
@@ -233,7 +233,7 @@ Run the unit tests:
 python3 -m unittest discover -s tests -t . -v
 ```
 
-Run the hand-computed example and the compressed-state counterexample:
+Run the hand-computed example, the baseline comparison, and the compressed-state counterexample:
 
 ```bash
 python3 -m scripts.demo
@@ -249,13 +249,15 @@ python3 -m scripts.experiment
 
 | Course topic | File | Function |
 | --- | --- | --- |
-| Dynamic programming | `dpcache/dp.py` | `select_key_steps_paper`, `select_key_steps_exact` |
-| Greedy algorithms | `dpcache/baselines.py` | `greedy_schedule` |
+| Dynamic programming (paper) | `dpcache/dp.py` | `select_key_steps_paper` |
+| Exact dynamic programming | `dpcache/dp.py` | `select_key_steps_exact` |
+| Fixed-schedule baseline | `dpcache/baselines.py` | `uniform_schedule` |
+| Greedy baseline | `dpcache/baselines.py` | `greedy_schedule` |
 | Brute force | `dpcache/baselines.py` | `brute_force_schedule` |
 | Path-aware cost | `dpcache/cost.py` | `build_cost_tensor` |
 
 ### Results
 
-The paper's $O(KT^2)$ dynamic program keeps one best prefix per state. The exact dynamic program uses the state $(m,i,j)$ and runs in $O(KT^3)$. On the counterexample with $T=6$, $K=4$, and $M=2$, the paper algorithm returns $(6,5,4,2)$ with cost 100, while the exact algorithm and brute force return $(6,5,3,2)$ with cost 1. On 1000 random monotone cost tensors, the two algorithms differ in 171 cases. On a synthetic trajectory with $T=20$, the paper and exact algorithms return the same schedule, and the greedy baseline is worse. The exact algorithm takes 0.24 seconds at $T=120$ with $K=10$.
+On the README example, the paper DP returns $(6,5,3,2)$ with cost 4, matching uniform spacing and brute force, while greedy returns $(6,5,4,3)$ with cost 1001. On a synthetic trajectory with $T=20$, $K=8$, and $M=3$, the paper DP costs 37.661, uniform spacing 39.243, and greedy 101.610. Across 20 synthetic seeds, the paper DP beats greedy on all 20 and beats uniform on 14, with average costs 40.879 for the paper DP and 41.875 for uniform spacing. The paper's $O(KT^2)$ DP keeps one best prefix per state, so it is not globally optimal: on the counterexample with $T=6$, $K=4$, and $M=2$, it returns $(6,5,4,2)$ with cost 100, while the exact DP and brute force return $(6,5,3,2)$ with cost 1. On 1000 random monotone cost tensors, the two algorithms differ in 171 cases. The exact DP uses state $(m,i,j)$ and runs in $O(KT^3)$; at $T=120$ with $K=10$ it takes 0.231 seconds.
 
 The full analysis is in `report/report.md`. The presentation is in `slides/slides.pptx`. The source of the presentation is `slides/slides.md`.

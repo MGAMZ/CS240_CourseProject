@@ -1,4 +1,4 @@
-from dpcache.baselines import brute_force_schedule
+from dpcache.baselines import brute_force_schedule, greedy_schedule, uniform_schedule
 from dpcache.dp import select_key_steps_exact, select_key_steps_paper
 from dpcache.examples import counterexample_cost, readme_example_cost
 
@@ -6,6 +6,8 @@ from dpcache.examples import counterexample_cost, readme_example_cost
 def print_schedules(title, cost, T, K, M):
     print(title)
     methods = (
+        ("等间隔固定调度", uniform_schedule),
+        ("贪心", greedy_schedule),
         ("论文动态规划", select_key_steps_paper),
         ("精确动态规划", select_key_steps_exact),
         ("穷举", brute_force_schedule),
