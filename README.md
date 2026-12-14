@@ -48,3 +48,38 @@ Bowen Cui, Yuanbin Wang, Huajiang Xu, Biaolong Chen, Aixi Zhang, Hao Jiang, Zhen
     pages     = {43632-43642}
 }
 ```
+
+## Major Works
+
+### Report
+
+The experimental report is [`report/report.md`](report/report.md). It covers the problem definition, the paper's dynamic programming, the counterexample, the exact dynamic programming, the experiments, and the summary. Figures are generated into [`results/figures/`](results/figures/).
+
+### Web Visualization
+
+The visualization is a single static page at [`visualization/index.html`](visualization/index.html). It has no build step, external dependency, or network request; all computation runs in the browser. Deploying it only requires serving the file from any static web server.
+
+Open the file directly, or, from the repository root, start a local static server and visit the page:
+
+```bash
+python -m http.server 8000
+```
+
+```text
+http://localhost:8000/visualization/index.html
+```
+
+### Algorithm Code
+
+Core algorithm code is under [`dpcache/`](dpcache/):
+
+| Path | Contents |
+| --- | --- |
+| `dpcache/dp.py` | `select_key_steps_paper` (paper DP), `select_key_steps_exact` (exact DP), `schedule_cost` (objective value) |
+| `dpcache/baselines.py` | `uniform_schedule` (fixed interval), `greedy_schedule` (greedy), `brute_force_schedule` (enumeration) |
+| `dpcache/cost.py` | `linear_predictor` (predictor), `build_cost_tensor` (path-aware cost tensor) |
+| `dpcache/synthetic.py` | `make_calibration_set` (synthetic calibration trajectories) |
+| `dpcache/examples.py` | `hand_example_cost`, `counterexample_cost` (report examples) |
+| `scripts/demo.py` | Prints the hand example and the counterexample |
+| `scripts/experiment.py` | Runs the experiments and regenerates `results/summary.json` and the figures |
+| `tests/` | Unit tests for the cost tensor and the dynamic programs |
