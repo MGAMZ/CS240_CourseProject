@@ -11,8 +11,8 @@ def blank_cost(T: int, fill: float = 1000.0) -> np.ndarray:
     return cost
 
 
-def readme_example_cost() -> tuple[np.ndarray, int, int, int]:
-    """构造 README 手算例子的代价张量。"""
+def hand_example_cost() -> tuple[np.ndarray, int, int, int]:
+    """构造手算例子的代价张量。"""
     T, K, M = 6, 4, 2
     cost = blank_cost(T)
     cost[6, 5, 4] = 1.0

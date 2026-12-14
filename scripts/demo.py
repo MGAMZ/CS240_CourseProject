@@ -1,6 +1,6 @@
 from dpcache.baselines import brute_force_schedule, greedy_schedule, uniform_schedule
 from dpcache.dp import select_key_steps_exact, select_key_steps_paper
-from dpcache.examples import counterexample_cost, readme_example_cost
+from dpcache.examples import counterexample_cost, hand_example_cost
 
 
 def print_schedules(title, cost, T, K, M):
@@ -17,9 +17,9 @@ def print_schedules(title, cost, T, K, M):
         print(f"  {name}: steps={schedule.steps} cost={schedule.cost}")
 
 
-def readme_example():
-    cost, T, K, M = readme_example_cost()
-    print_schedules("README 手算例子", cost, T, K, M)
+def hand_example():
+    cost, T, K, M = hand_example_cost()
+    print_schedules("手算例子", cost, T, K, M)
 
 
 def counterexample():
@@ -28,7 +28,7 @@ def counterexample():
 
 
 def main():
-    readme_example()
+    hand_example()
     print()
     counterexample()
 

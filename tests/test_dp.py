@@ -26,8 +26,8 @@ def random_monotone_cost(T, rng):
     return cost
 
 
-class TestReadmeExample(unittest.TestCase):
-    def test_readme_example(self):
+class TestHandExample(unittest.TestCase):
+    def test_hand_example(self):
         T, K, M = 6, 4, 2
         cost = blank_cost(T)
         cost[6, 5, 4] = 1.0
@@ -72,7 +72,7 @@ class TestCounterexample(unittest.TestCase):
 class TestExactAgainstBruteForce(unittest.TestCase):
     def test_random_monotone_instances(self):
         rng = np.random.default_rng(2026)
-        for T, K, M in ((7, 4, 2), (8, 5, 3), (7, 5, 2)):
+        for T, K, M in ((7, 4, 2), (8, 4, 2), (8, 5, 3), (7, 5, 2)):
             for _ in range(10):
                 cost = random_monotone_cost(T, rng)
                 exact = select_key_steps_exact(cost, T, K, M)
