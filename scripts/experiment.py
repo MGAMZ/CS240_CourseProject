@@ -93,7 +93,7 @@ def run_stress_test(trials=1000):
 
 def run_synthetic():
     """运行合成轨迹实验。"""
-    T, K, M = 20, 8, 3
+    T, K, M = 13, 6, 2
     features = make_calibration_set(T, dim=8, n_samples=8, seed=0)
     start = time.perf_counter()
     cost = build_cost_tensor(features, linear_predictor)
@@ -110,7 +110,7 @@ def run_synthetic():
     return entry, cost, features
 
 
-def run_synthetic_sweep(trials=20, T=20, K=8, M=3):
+def run_synthetic_sweep(trials=20, T=13, K=6, M=2):
     """在多个合成校准集上比较固定调度、贪心与两种动态规划。"""
     rows = []
     for seed in range(trials):
@@ -142,20 +142,22 @@ def run_synthetic_sweep(trials=20, T=20, K=8, M=3):
 
 
 def measure_runtime(method, cost, T, K, M, repeats=3):
-    best = float("inf")
+    times = []
     for _ in range(repeats):
         start = time.perf_counter()
         method(cost, T, K, M)
-        best = min(best, time.perf_counter() - start)
-    return best
+        times.append(time.perf_counter() - start)
+    times.sort()
+    return times[len(times) // 2]
 
 
 def run_scaling_T():
     """测量固定 K 时两种动态规划的运行时间。"""
     rng = np.random.default_rng(2026)
     rows = []
-    for T in (20, 40, 80, 120):
-        K, M = 10, 3
+    K, M = 6, 3
+    Ts = (60, 72, 86, 103, 123, 148, 178, 213, 256, 300)
+    for T in Ts:
         cost = random_monotone_cost(T, rng)
         rows.append({
             "T": T,
@@ -171,9 +173,9 @@ def run_scaling_K():
     """测量固定 T 时两种动态规划的运行时间。"""
     rng = np.random.default_rng(2027)
     rows = []
-    T, M = 80, 3
-    for K in (5, 10, 20, 40):
-        cost = random_monotone_cost(T, rng)
+    T, M = 200, 3
+    cost = random_monotone_cost(T, rng)
+    for K in range(14, 26):
         rows.append({
             "T": T,
             "K": K,
@@ -184,41 +186,31 @@ def run_scaling_K():
     return rows
 
 
-def plot_runtime_vs_T(rows, path):
-    """绘制运行时间随 T 的变化。"""
-    T = np.array([row["T"] for row in rows], dtype=float)
-    paper = np.array([row["paper_seconds"] for row in rows], dtype=float)
-    exact = np.array([row["exact_seconds"] for row in rows], dtype=float)
-    paper_slope = np.polyfit(np.log(T), np.log(paper), 1)[0]
-    exact_slope = np.polyfit(np.log(T), np.log(exact), 1)[0]
-    fig, ax = plt.subplots(figsize=(5.0, 3.5))
-    ax.loglog(T, paper, "o-", label="paper DP")
-    ax.loglog(T, exact, "s-", label="exact DP")
-    ax.set_xlabel("T")
-    ax.set_ylabel("time (s)")
-    ax.set_title(f"slopes: paper {paper_slope:.2f}, exact {exact_slope:.2f}")
-    ax.grid(True, which="both", alpha=0.3)
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(path, dpi=200)
-    plt.close(fig)
-
-
-def plot_runtime_vs_K(rows, path):
-    """绘制运行时间随 K 的变化。"""
-    K = np.array([row["K"] for row in rows], dtype=float)
-    paper = np.array([row["paper_seconds"] for row in rows], dtype=float)
-    exact = np.array([row["exact_seconds"] for row in rows], dtype=float)
-    paper_slope = np.polyfit(np.log(K), np.log(paper), 1)[0]
-    exact_slope = np.polyfit(np.log(K), np.log(exact), 1)[0]
-    fig, ax = plt.subplots(figsize=(5.0, 3.5))
-    ax.loglog(K, paper, "o-", label="paper DP")
-    ax.loglog(K, exact, "s-", label="exact DP")
-    ax.set_xlabel("K")
-    ax.set_ylabel("time (s)")
-    ax.set_title(f"slopes: paper {paper_slope:.2f}, exact {exact_slope:.2f}")
-    ax.grid(True, which="both", alpha=0.3)
-    ax.legend()
+def plot_runtime_scaling(rows_T, rows_K, path):
+    """绘制运行时间随 T 与随 K 的变化。"""
+    fig, axes = plt.subplots(1, 2, figsize=(8.0, 3.2))
+    specs = (
+        (axes[0], rows_T, "T"),
+        (axes[1], rows_K, "K"),
+    )
+    for ax, rows, axis_name in specs:
+        x = np.array([row[axis_name] for row in rows], dtype=float)
+        paper = np.array([row["paper_seconds"] for row in rows], dtype=float) * 1000.0
+        exact = np.array([row["exact_seconds"] for row in rows], dtype=float) * 1000.0
+        ax.loglog(x, paper, "o-", label="DPCache")
+        ax.loglog(x, exact, "s-", label="exact DP")
+        ax.set_xlabel("T ($K=6$)" if axis_name == "T" else "K ($T=200$)")
+        if axis_name == "T":
+            ax.set_xticks([60, 100, 150, 200, 300])
+            ax.set_xticklabels(["60", "100", "150", "200", "300"])
+        else:
+            ax.set_xticks([14, 16, 18, 20, 22, 24])
+            ax.set_xticklabels(["14", "16", "18", "20", "22", "24"])
+        ax.tick_params(which="minor", bottom=False)
+        ax.tick_params(axis="x", labelsize=8)
+        ax.grid(True, which="both", alpha=0.3)
+        ax.legend(fontsize=8)
+    axes[0].set_ylabel("time (ms)")
     fig.tight_layout()
     fig.savefig(path, dpi=200)
     plt.close(fig)
@@ -242,7 +234,7 @@ def plot_failure_rates(stress, path):
 def plot_baseline_comparison(sweep, path):
     """绘制各方法相对精确动态规划的代价分布。"""
     names = ("uniform", "greedy", "paper", "exact")
-    labels = ["uniform", "greedy", "paper DP", "exact DP"]
+    labels = ["uniform", "greedy", "DPCache", "exact DP"]
     colors = ["#8e44ad", "#e67e22", "#c0392b", "#2980b9"]
     rng = np.random.default_rng(0)
     fig = plt.figure(figsize=(6.8, 3.2))
@@ -276,11 +268,11 @@ def plot_baseline_comparison(sweep, path):
                 zorder=4,
             )
     ax_left.axvline(1.0, color="#555555", linestyle="--", linewidth=0.9, zorder=1)
-    ax_left.set_xlim(0.995, 1.06)
-    ax_left.set_xticks([1.0, 1.01, 1.02, 1.03, 1.04, 1.05])
-    ax_left.set_xticklabels(["1.00", "1.01", "1.02", "1.03", "1.04", "1.05"])
-    ax_right.set_xlim(2.3, 2.9)
-    ax_right.set_xticks([2.4, 2.6, 2.8])
+    ax_left.set_xlim(0.995, 1.115)
+    ax_left.set_xticks([1.0, 1.02, 1.04, 1.06, 1.08, 1.10])
+    ax_left.set_xticklabels(["1.00", "1.02", "1.04", "1.06", "1.08", "1.10"])
+    ax_right.set_xlim(1.66, 2.08)
+    ax_right.set_xticks([1.7, 1.8, 1.9, 2.0])
     ax_left.set_ylim(len(names) - 0.55, -0.55)
     ax_left.set_yticks(
         range(len(names)),
@@ -308,36 +300,37 @@ def plot_baseline_comparison(sweep, path):
     plt.close(fig)
 
 
-def plot_synthetic_schedule(features, methods, T, path):
-    """绘制合成轨迹与各方法的关键步位置。"""
+def plot_synthetic_schedule(cost, methods, T, path):
+    """绘制各方法的关键步位置与各段代价。"""
     names = ("uniform", "greedy", "paper", "exact", "brute")
-    labels = ["uniform", "greedy", "paper DP", "exact DP", "brute force"]
+    labels = ["uniform", "greedy", "DPCache", "exact DP", "brute force"]
     colors = ["#8e44ad", "#e67e22", "#c0392b", "#2980b9", "#27ae60"]
-    fig = plt.figure(figsize=(7.2, 4.2))
-    grid = fig.add_gridspec(2, 1, height_ratios=[1.0, 2.0], hspace=0.08)
-    ax_top = fig.add_subplot(grid[0])
-    ax_top.plot(range(T + 1), features[0, :, 0], color="#2c3e50", linewidth=1.4)
-    ax_top.set_xlim(T + 0.5, -0.5)
-    ax_top.set_ylabel("feature 0", fontsize=8)
-    ax_top.tick_params(labelsize=7)
-    ax_top.tick_params(axis="x", labelbottom=False)
-    ax_top.grid(True, alpha=0.25, linewidth=0.6)
-    ax_top.set_title("calibration trajectory and key-step placement", fontsize=9)
-
-    ax = fig.add_subplot(grid[1], sharex=ax_top)
+    fig = plt.figure(figsize=(7.2, 3.0))
+    ax = fig.add_subplot(111)
     for row_index, (name, label, color) in enumerate(zip(names, labels, colors)):
         steps = methods[name]["steps"]
         ax.plot([0, T], [row_index, row_index], color="#d5d5d5", linewidth=1.0, zorder=1)
-        bounds = steps + [0]
-        for segment_index, (upper, lower) in enumerate(zip(bounds[:-1], bounds[1:])):
+        for index in range(1, len(steps)):
+            i, j = steps[index - 1], steps[index]
+            k = steps[index + 1] if index + 1 < len(steps) else 0
             ax.plot(
-                [lower, upper],
+                [k, j],
                 [row_index, row_index],
                 color=color,
                 linewidth=6.0,
-                alpha=0.30 if segment_index % 2 == 0 else 0.55,
+                alpha=0.45,
                 solid_capstyle="butt",
                 zorder=2,
+            )
+            ax.text(
+                (k + j) / 2,
+                row_index,
+                f"{cost[i, j, k]:.2f}",
+                ha="center",
+                va="center",
+                fontsize=6,
+                color="#222222",
+                zorder=4,
             )
         ax.scatter(
             steps,
@@ -348,6 +341,7 @@ def plot_synthetic_schedule(features, methods, T, path):
             linewidths=0.8,
             zorder=3,
         )
+    ax.set_xlim(T + 0.5, -0.5)
     ax.set_ylim(len(names) - 0.5, -0.5)
     ax.set_yticks(
         range(len(names)),
@@ -358,7 +352,7 @@ def plot_synthetic_schedule(features, methods, T, path):
     ax.tick_params(axis="x", labelsize=7)
     ax.tick_params(axis="y", length=0, pad=6)
     ax.grid(True, axis="x", alpha=0.25, linewidth=0.6)
-    fig.subplots_adjust(left=0.19, right=0.98, top=0.9, bottom=0.13, hspace=0.08)
+    fig.subplots_adjust(left=0.19, right=0.98, top=0.95, bottom=0.17)
     fig.savefig(path, dpi=200)
     plt.close(fig)
 
@@ -375,18 +369,17 @@ def main():
         },
         "stress": run_stress_test(),
     }
-    synthetic, _, features = run_synthetic()
+    synthetic, cost, _ = run_synthetic()
     summary["synthetic"] = synthetic
     summary["scaling_T"] = run_scaling_T()
     summary["scaling_K"] = run_scaling_K()
     with open(RESULTS / "summary.json", "w", encoding="utf-8") as file:
         json.dump(summary, file, ensure_ascii=False, indent=2)
-    plot_runtime_vs_T(summary["scaling_T"], FIGURES / "runtime_vs_T.png")
-    plot_runtime_vs_K(summary["scaling_K"], FIGURES / "runtime_vs_K.png")
+    plot_runtime_scaling(summary["scaling_T"], summary["scaling_K"], FIGURES / "runtime_scaling.png")
     plot_failure_rates(summary["stress"], FIGURES / "failure_rates.png")
     plot_baseline_comparison(summary["baseline_sweep"], FIGURES / "baseline_comparison.png")
     plot_synthetic_schedule(
-        features,
+        cost,
         summary["synthetic"]["methods"],
         summary["synthetic"]["T"],
         FIGURES / "synthetic_schedule.png",

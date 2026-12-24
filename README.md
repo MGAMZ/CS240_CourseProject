@@ -75,7 +75,7 @@ Core algorithm code is under [`dpcache/`](dpcache/):
 
 | Path | Contents |
 | --- | --- |
-| `dpcache/dp.py` | `select_key_steps_paper` (paper DP), `select_key_steps_exact` (exact DP), `schedule_cost` (objective value) |
+| `dpcache/dp.py` | `select_key_steps_paper` (DPCache), `select_key_steps_exact` (exact DP), `schedule_cost` (objective value) |
 | `dpcache/baselines.py` | `uniform_schedule` (fixed interval), `greedy_schedule` (greedy), `brute_force_schedule` (enumeration) |
 | `dpcache/cost.py` | `linear_predictor` (predictor), `build_cost_tensor` (path-aware cost tensor) |
 | `dpcache/synthetic.py` | `make_calibration_set` (synthetic calibration trajectories) |
@@ -83,3 +83,7 @@ Core algorithm code is under [`dpcache/`](dpcache/):
 | `scripts/demo.py` | Prints the hand example and the counterexample |
 | `scripts/experiment.py` | Runs the experiments and regenerates `results/summary.json` and the figures |
 | `tests/` | Unit tests for the cost tensor and the dynamic programs |
+
+### Running Notes
+
+Run `python -m scripts.experiment` and the figures will be saved at `results/summary.json` and `results/figures/`.

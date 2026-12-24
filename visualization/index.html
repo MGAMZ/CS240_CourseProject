@@ -276,7 +276,7 @@
 <header>
   <div class="kicker">CS240 · DPCache</div>
   <h1>关键步选择的可视化</h1>
-  <p>输入参数，逐步查看等间隔、贪心、论文动态规划、精确动态规划与穷举的计算过程。代价张量由页面内的合成特征轨迹构造，算法与实验脚本一致。</p>
+  <p>输入参数，逐步查看等间隔、贪心、DPCache、精确动态规划与穷举的计算过程。代价张量由页面内的合成特征轨迹构造，算法与实验脚本一致。</p>
 </header>
 
 <div class="wrap">
@@ -289,16 +289,16 @@
         <option value="counterexample">手算反例</option>
       </select>
     </div>
-    <div class="field"><label for="inputT">T（完整步数）</label><input id="inputT" type="number" value="20" min="3" max="30" step="1"></div>
-    <div class="field"><label for="inputK">K（关键步数）</label><input id="inputK" type="number" value="8" min="3" max="30" step="1"></div>
-    <div class="field"><label for="inputM">M（固定前缀）</label><input id="inputM" type="number" value="3" min="2" max="29" step="1"></div>
+    <div class="field"><label for="inputT">T（完整步数）</label><input id="inputT" type="number" value="13" min="3" max="30" step="1"></div>
+    <div class="field"><label for="inputK">K（关键步数）</label><input id="inputK" type="number" value="6" min="3" max="30" step="1"></div>
+    <div class="field"><label for="inputM">M（固定前缀）</label><input id="inputM" type="number" value="2" min="2" max="29" step="1"></div>
     <div class="field"><label for="inputSeed">随机种子</label><input id="inputSeed" type="number" value="0" min="0" step="1"></div>
     <div class="field"><label for="inputSamples">校准样本数</label><input id="inputSamples" type="number" value="8" min="1" max="16" step="1"></div>
     <div class="field"><label for="inputDim">特征维度</label><input id="inputDim" type="number" value="8" min="1" max="16" step="1"></div>
 
     <h3>预设</h3>
     <div class="presets">
-      <button data-preset="paper">T=20, K=8, M=3</button>
+      <button data-preset="paper">T=13, K=6, M=2</button>
       <button data-preset="small7">T=7, K=4, M=2</button>
       <button data-preset="small8">T=8, K=4, M=2</button>
       <button data-preset="counter">反例</button>
@@ -365,7 +365,7 @@
   const LABELS = {
     uniform: "等间隔",
     greedy: "贪心",
-    paper: "论文 DP",
+    paper: "DPCache",
     exact: "精确 DP",
     brute: "穷举"
   };
@@ -1012,7 +1012,7 @@
       svg.innerHTML =
         '<rect x="0" y="0" width="760" height="160" fill="#fffdf8"></rect>' +
         '<text x="380" y="72" text-anchor="middle" font-size="14" fill="#6b7280">手算反例使用构造的代价张量，没有对应的特征轨迹。</text>' +
-        '<text x="380" y="96" text-anchor="middle" font-size="12" fill="#9ca3af">切换到「合成轨迹」查看 T = 20, K = 8, M = 3 的校准曲线。</text>';
+        '<text x="380" y="96" text-anchor="middle" font-size="12" fill="#9ca3af">切换到「合成轨迹」查看 T = 13, K = 6, M = 2 的校准曲线。</text>';
       return;
     }
     const values = state.features[0].map(function (row) { return row[0]; });
@@ -1505,7 +1505,7 @@
       return;
     }
     const presets = {
-      paper: { T: 20, K: 8, M: 3, seed: 0 },
+      paper: { T: 13, K: 6, M: 2, seed: 0 },
       small7: { T: 7, K: 4, M: 2, seed: 0 },
       small8: { T: 8, K: 4, M: 2, seed: 0 }
     };
