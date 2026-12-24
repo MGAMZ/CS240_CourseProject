@@ -79,8 +79,8 @@ Core algorithm code is under [`dpcache/`](dpcache/):
 | `dpcache/baselines.py` | `uniform_schedule` (fixed interval), `greedy_schedule` (greedy), `brute_force_schedule` (enumeration) |
 | `dpcache/cost.py` | `linear_predictor` (predictor), `build_cost_tensor` (path-aware cost tensor) |
 | `dpcache/synthetic.py` | `make_calibration_set` (synthetic calibration trajectories) |
-| `dpcache/examples.py` | `hand_example_cost`, `counterexample_cost` (report examples) |
-| `scripts/demo.py` | Prints the hand example and the counterexample |
+| `dpcache/examples.py` | `counterexample_cost` (report counterexample) |
+| `scripts/demo.py` | Prints the counterexample |
 | `scripts/experiment.py` | Runs the experiments and regenerates `results/summary.json` and the figures |
 | `tests/` | Unit tests for the cost tensor and the dynamic programs |
 

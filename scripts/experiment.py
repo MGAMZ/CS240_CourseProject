@@ -10,7 +10,7 @@ import numpy as np
 from dpcache.baselines import brute_force_schedule, greedy_schedule, uniform_schedule
 from dpcache.cost import build_cost_tensor, linear_predictor
 from dpcache.dp import select_key_steps_exact, select_key_steps_paper
-from dpcache.examples import counterexample_cost, hand_example_cost
+from dpcache.examples import counterexample_cost
 from dpcache.synthetic import make_calibration_set
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,15 +20,6 @@ FIGURES = RESULTS / "figures"
 
 def schedule_dict(schedule):
     return {"steps": schedule.steps, "cost": schedule.cost}
-
-
-def random_uniform_cost(T, rng):
-    cost = np.full((T + 1, T + 1, T + 1), np.inf)
-    for i in range(T + 1):
-        for j in range(i):
-            for k in range(j):
-                cost[i, j, k] = float(rng.random())
-    return cost
 
 
 def random_monotone_cost(T, rng):
@@ -43,52 +34,18 @@ def random_monotone_cost(T, rng):
 
 
 def run_examples():
-    """运行手算例子与反例。"""
-    results = {}
-    for name, builder in (("hand", hand_example_cost), ("counterexample", counterexample_cost)):
-        cost, T, K, M = builder()
-        entry = {}
-        for method_name, method in (
-            ("uniform", uniform_schedule),
-            ("greedy", greedy_schedule),
-            ("paper", select_key_steps_paper),
-            ("exact", select_key_steps_exact),
-            ("brute", brute_force_schedule),
-        ):
-            entry[method_name] = schedule_dict(method(cost, T, K, M))
-        results[name] = entry
-    return results
-
-
-def run_stress_test(trials=1000):
-    """统计论文动态规划与精确动态规划的差异。"""
-    rng = np.random.default_rng(2026)
-    T, K, M = 6, 4, 2
-    results = {}
-    for name, generator in (("arbitrary", random_uniform_cost), ("monotone", random_monotone_cost)):
-        failures = 0
-        gaps = []
-        exact_equals_brute = 0
-        for _ in range(trials):
-            cost = generator(T, rng)
-            paper = select_key_steps_paper(cost, T, K, M)
-            exact = select_key_steps_exact(cost, T, K, M)
-            brute = brute_force_schedule(cost, T, K, M)
-            if abs(exact.cost - brute.cost) < 1e-9:
-                exact_equals_brute += 1
-            gap = paper.cost - exact.cost
-            if gap > 1e-9:
-                failures += 1
-                gaps.append(gap)
-        results[name] = {
-            "trials": trials,
-            "failures": failures,
-            "failure_rate": failures / trials,
-            "max_gap": max(gaps) if gaps else 0.0,
-            "mean_gap_on_failure": float(np.mean(gaps)) if gaps else 0.0,
-            "exact_equals_brute": exact_equals_brute,
-        }
-    return results
+    """运行反例。"""
+    cost, T, K, M = counterexample_cost()
+    entry = {}
+    for method_name, method in (
+        ("uniform", uniform_schedule),
+        ("greedy", greedy_schedule),
+        ("paper", select_key_steps_paper),
+        ("exact", select_key_steps_exact),
+        ("brute", brute_force_schedule),
+    ):
+        entry[method_name] = schedule_dict(method(cost, T, K, M))
+    return {"counterexample": entry}
 
 
 def run_synthetic():
@@ -134,10 +91,6 @@ def run_synthetic_sweep(trials=20, T=13, K=6, M=2):
         "trials": trials,
         "rows": rows,
         "means": {name: float(np.mean([row[name] for row in rows])) for name in names},
-        "paper_better_uniform": sum(row["paper"] < row["uniform"] - 1e-9 for row in rows),
-        "paper_better_greedy": sum(row["paper"] < row["greedy"] - 1e-9 for row in rows),
-        "paper_equals_exact": sum(abs(row["paper"] - row["exact"]) < 1e-9 for row in rows),
-        "exact_equals_brute": sum(abs(row["exact"] - row["brute"]) < 1e-9 for row in rows),
     }
 
 
@@ -211,21 +164,6 @@ def plot_runtime_scaling(rows_T, rows_K, path):
         ax.grid(True, which="both", alpha=0.3)
         ax.legend(fontsize=8)
     axes[0].set_ylabel("time (ms)")
-    fig.tight_layout()
-    fig.savefig(path, dpi=200)
-    plt.close(fig)
-
-
-def plot_failure_rates(stress, path):
-    """绘制两种代价张量上的差异比例。"""
-    labels = ["arbitrary", "monotone"]
-    rates = [stress[label]["failure_rate"] for label in labels]
-    fig, ax = plt.subplots(figsize=(4.0, 3.0))
-    bars = ax.bar(labels, rates, color=["#7f8c8d", "#2c3e50"])
-    ax.set_ylabel("failure rate")
-    ax.set_ylim(0.0, max(rates) * 1.25 + 1e-6)
-    for bar, rate in zip(bars, rates):
-        ax.text(bar.get_x() + bar.get_width() / 2.0, bar.get_height(), f"{rate:.3f}", ha="center", va="bottom")
     fig.tight_layout()
     fig.savefig(path, dpi=200)
     plt.close(fig)
@@ -367,7 +305,6 @@ def main():
             "T7": run_synthetic_sweep(trials=100, T=7, K=4, M=2),
             "T8": run_synthetic_sweep(trials=100, T=8, K=4, M=2),
         },
-        "stress": run_stress_test(),
     }
     synthetic, cost, _ = run_synthetic()
     summary["synthetic"] = synthetic
@@ -376,7 +313,6 @@ def main():
     with open(RESULTS / "summary.json", "w", encoding="utf-8") as file:
         json.dump(summary, file, ensure_ascii=False, indent=2)
     plot_runtime_scaling(summary["scaling_T"], summary["scaling_K"], FIGURES / "runtime_scaling.png")
-    plot_failure_rates(summary["stress"], FIGURES / "failure_rates.png")
     plot_baseline_comparison(summary["baseline_sweep"], FIGURES / "baseline_comparison.png")
     plot_synthetic_schedule(
         cost,

@@ -1,52 +1,5 @@
 {
   "examples": {
-    "hand": {
-      "uniform": {
-        "steps": [
-          6,
-          5,
-          3,
-          2
-        ],
-        "cost": 4.0
-      },
-      "greedy": {
-        "steps": [
-          6,
-          5,
-          4,
-          3
-        ],
-        "cost": 1001.0
-      },
-      "paper": {
-        "steps": [
-          6,
-          5,
-          3,
-          2
-        ],
-        "cost": 4.0
-      },
-      "exact": {
-        "steps": [
-          6,
-          5,
-          3,
-          2
-        ],
-        "cost": 4.0
-      },
-      "brute": {
-        "steps": [
-          6,
-          5,
-          3,
-          2
-        ],
-        "cost": 4.0
-      }
-    },
     "counterexample": {
       "uniform": {
         "steps": [
@@ -267,11 +220,7 @@
       "greedy": 71.25148770317188,
       "paper": 38.886934555240046,
       "exact": 38.42009141594154
-    },
-    "paper_better_uniform": 20,
-    "paper_better_greedy": 20,
-    "paper_equals_exact": 9,
-    "exact_equals_brute": 20
+    }
   },
   "small_sweeps": {
     "T7": {
@@ -1086,11 +1035,7 @@
         "greedy": 41.27087451275784,
         "paper": 34.17476420912821,
         "exact": 34.10688056633536
-      },
-      "paper_better_uniform": 73,
-      "paper_better_greedy": 100,
-      "paper_equals_exact": 85,
-      "exact_equals_brute": 100
+      }
     },
     "T8": {
       "T": 8,
@@ -1904,29 +1849,7 @@
         "greedy": 47.19090410692667,
         "paper": 37.7437812822698,
         "exact": 37.682604739494614
-      },
-      "paper_better_uniform": 72,
-      "paper_better_greedy": 100,
-      "paper_equals_exact": 83,
-      "exact_equals_brute": 100
-    }
-  },
-  "stress": {
-    "arbitrary": {
-      "trials": 1000,
-      "failures": 161,
-      "failure_rate": 0.161,
-      "max_gap": 0.7548277349712371,
-      "mean_gap_on_failure": 0.1879224080826017,
-      "exact_equals_brute": 1000
-    },
-    "monotone": {
-      "trials": 1000,
-      "failures": 171,
-      "failure_rate": 0.171,
-      "max_gap": 0.8757747381771721,
-      "mean_gap_on_failure": 0.21063368734473698,
-      "exact_equals_brute": 1000
+      }
     }
   },
   "synthetic": {

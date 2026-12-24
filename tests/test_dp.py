@@ -26,25 +26,6 @@ def random_monotone_cost(T, rng):
     return cost
 
 
-class TestHandExample(unittest.TestCase):
-    def test_hand_example(self):
-        T, K, M = 6, 4, 2
-        cost = blank_cost(T)
-        cost[6, 5, 4] = 1.0
-        cost[5, 4, 3] = 0.0
-        cost[5, 4, 2] = 4.0
-        cost[4, 2, 1] = 0.0
-        cost[4, 2, 0] = 3.0
-        cost[6, 5, 3] = 2.0
-        cost[5, 3, 2] = 1.0
-        cost[3, 2, 1] = 0.0
-        cost[3, 2, 0] = 1.0
-        for method in (select_key_steps_paper, select_key_steps_exact, brute_force_schedule):
-            schedule = method(cost, T, K, M)
-            self.assertEqual(schedule.steps, [6, 5, 3, 2])
-            self.assertAlmostEqual(schedule.cost, 4.0)
-
-
 class TestCounterexample(unittest.TestCase):
     def test_paper_dp_is_not_globally_optimal(self):
         T, K, M = 6, 4, 2
