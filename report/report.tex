@@ -1,0 +1,323 @@
+% CVPR paper template; see https://github.com/cvpr-org/author-kit
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage{cvpr}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\title{CS240 Project Design Report}
+
+\author{}
+
+\makeatletter
+\let\cvprorig@maketitle\@maketitle
+\renewcommand{\@maketitle}{%
+  \cvprorig@maketitle
+  \vspace*{-54pt}
+  \begin{center}
+    \small
+    \begin{tabular}{@{}p{0.13\textwidth}p{0.11\textwidth}p{0.70\textwidth}@{}}
+    \toprule
+    Member & Student ID & Task \\
+    \midrule
+    Yiqin Zhang & 2026133909 & Topic selection and paper study, dynamic programming design and program implementation \\
+    Dingbang Cao & 2026133908 & Simulation computation and analysis ($T=7$, $K=4$, $M=2$) \\
+    Maoshen Xu & 2026133910 & Simulation computation and analysis ($T=8$, $K=4$, $M=2$) \\
+    Yuyang Ji & 2026133917 & Reviewing program scripts, independent reproduction, reviewing materials \\
+    \bottomrule
+    \end{tabular}
+  \end{center}
+  \vspace*{26pt}
+}
+\makeatother
+
+\begin{document}
+\maketitle
+
+\section{Background}
+
+Diffusion models generate samples through a reverse denoising process of $T$ time steps, and each time step requires one network forward computation. DPCache formulates sampling acceleration as path planning from $T$ to $0$, performing full computation only at $K$ key time steps and predicting the remaining time steps with cached features.
+
+The course project focuses on the key-step selection algorithm. The problem formulated in the paper is simplified into a path optimization problem, and a synthetic model is used to simulate image generation by diffusion models, thereby simplifying the computation while retaining the core algorithmic idea.
+
+\section{Methodology}
+
+\subsection{Definitions}
+
+Let the total number of denoising steps be $T$, of which $K$ steps are key steps. The first $M$ steps must perform full denoising. Time steps decrease from $T$ to $0$ in denoising order. A $K$-step schedule is written as
+\begin{equation}
+\mathcal{T}=(t_1,t_2,\dots,t_K), \quad T=t_1>t_2>\cdots>t_K>0
+\end{equation}
+The time steps listed in $\mathcal{T}$ are the selected key steps, at which full computation must be performed. The algorithm under study computes $\mathcal{T}$. For the dynamic programming computation below, let $t_{K+1}=0$.
+
+Given a calibration dataset containing several input samples, these samples are fed into the model to obtain model outputs, from which certain properties of the model can be probed. For each sample, the model starts from random noise and performs the complete $T$-step denoising, recording the last-layer feature $h_t^L$ at every step. A predictor estimates the feature at time step $\tau$ from the features $h_i^L$ and $h_j^L$:
+\begin{equation}
+\hat h_\tau^L(i,j)=\mathrm{Pred}(h_i^L,h_j^L,\tau)
+\end{equation}
+For $i>j>k$, define
+\begin{equation}
+C[i,j,k]=\sum_{\tau=k}^{j-1}\left\|h_\tau^L-\hat h_\tau^L(i,j)\right\|_1
+\end{equation}
+$C[i,j,k]$ is the cumulative $L_1$ prediction error on the interval $[k,j)$, conditioned on the key steps $i,j$.
+
+Given a schedule $\mathcal{T}$, the total cost is
+\begin{equation}
+J(\mathcal{T})=\sum_{m=2}^{K}C[t_{m-1},t_m,t_{m+1}]
+\end{equation}
+where $t_{K+1}=0$. The optimization problem is
+\begin{equation}
+\min_{\mathcal{T}} J(\mathcal{T})
+\end{equation}
+
+\subsection{DPCache}
+
+A fixed schedule selects key steps at preset intervals, without regard to the actual changes of the feature trajectory. DPCache is motivated by the uneven distribution of prediction error along the trajectory, which suggests placing key steps where the error accumulates quickly. Combined with dynamic programming, the cost tensor $C[i,j,k]$ compares candidates globally.
+
+DPCache uses two tables:
+\begin{itemize}
+    \item $D[m,k]$ denotes the minimum cumulative cost of using exactly $m$ key steps and stopping at time step $k$.
+    \item $P[m,k]$ denotes the previous key step that achieves $D[m,k]$.
+\end{itemize}
+The initialization conditions are
+\begin{gather}
+D[m,T-m+1]=0,\quad P[m,T-m+1]=T-m+2,\\
+1\le m\le M
+\end{gather}
+The remaining states are initialized to $+\infty$ and empty. For $m>M$, the recurrence is
+\begin{equation}
+D[m,k]=\min_{j>k}\left(D[m-1,j]+C[P[m-1,j],j,k]\right)
+\end{equation}
+\begin{equation}
+P[m,k]=\argmin_{j>k}\left(D[m-1,j]+C[P[m-1,j],j,k]\right)
+\end{equation}
+The terminal state is $D[K+1,0]$. Starting from $t_{K+1}=0$, the schedule is recovered by
+\begin{equation}
+t_m=P[m+1,t_{m+1}],\quad m=K,K-1,\dots,1
+\end{equation}
+
+The pseudocode is given in Algorithm~\ref{alg:dpcache}.
+
+\begin{algorithm}[t]
+\caption{Pseudocode of DPCache.}
+\label{alg:dpcache}
+\begin{algorithmic}[1]
+\Require $C, T, K, M$
+\Ensure $(t_1, \dots, t_K)$
+\State $D[1..K+1, 0..T] \gets \infty$
+\State $P[1..K+1, 0..T] \gets \text{empty}$
+\For{$m = 1, \dots, M$}
+    \State $D[m, T-m+1] \gets 0$
+    \State $P[m, T-m+1] \gets T-m+2$
+\EndFor
+\For{$m = M+1, \dots, K+1$}
+    \For{$k = T-m+1, \dots, 0$}
+        \For{$j = k+1, \dots, T$}
+            \If{$D[m-1, j] < \infty$ and $P[m-1, j] > j$}
+                \State $v \gets D[m-1, j] + C[P[m-1, j], j, k]$
+                \If{$v < D[m, k]$}
+                    \State $D[m, k] \gets v$
+                    \State $P[m, k] \gets j$
+                \EndIf
+            \EndIf
+        \EndFor
+    \EndFor
+\EndFor
+\State $t_{K+1} \gets 0$
+\For{$m = K, \dots, 1$}
+    \State $t_m \gets P[m+1, t_{m+1}]$
+\EndFor
+\State \Return $(t_1, \dots, t_K)$
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Complexity analysis.} DPCache has $O(KT)$ states $(m,k)$, and each state enumerates $O(T)$ values of $j>k$, so the number of state transitions is $O(KT^2)$. After the dynamic programming finishes computing the tables, recovering the selected key steps from the terminal state according to table $P$ takes $O(K)$. The overall time complexity is $O(KT^2)$. Tables $D$ and $P$ each occupy $O(KT)$ space, so the overall space complexity is still $O(KT)$.
+
+\subsection{The Problem of DPCache}
+
+The recurrence of DPCache keeps only a single minimum-cost prefix reaching each time step $j$, and substitutes its previous key step $P[m-1,j]$ into the next segment cost. This approach implicitly assumes that the minimum-cost prefix reaching $j$ is the best prefix for all subsequent $k$. Since $C[i,j,k]$ depends on the previous key step $i$, this assumption does not hold in general. Different prefixes reaching the same $j$ may have different previous key steps, and a more expensive prefix may yield a smaller total cost on the last segment.
+
+As an illustrative example, let $T=6$, $K=4$, $M=2$, with the first two key steps fixed at $t_1=6$ and $t_2=5$. The costs are constructed as follows, with unlisted valid entries set to 1000:
+\begin{gather}
+C[6,5,4]=0,\quad C[6,5,3]=0,\\
+C[5,4,3]=0,\quad C[5,4,2]=0,\\
+C[5,3,2]=1,\quad C[4,2,1]=50,\\
+C[4,2,0]=100,\quad C[3,2,1]=0,\quad C[3,2,0]=0
+\end{gather}
+
+\begin{table}[tbp]
+\centering
+\caption{Two candidate schedules and their costs.}
+\label{tab:example_schedule}
+\begin{tabular}{ccc}
+\toprule
+Schedule & Segment costs & Total cost \\
+\midrule
+$(6,5,4,2)$ & $0+0+100$ & 100 \\
+$(6,5,3,2)$ & $0+1+0$ & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[tbp]
+\centering
+\caption{Schedules and total costs of the methods.}
+\label{tab:example_methods}
+\begin{tabular}{ccc}
+\toprule
+Method & Schedule & Total cost \\
+\midrule
+Equally spaced fixed schedule & $(6,5,3,2)$ & 1 \\
+Greedy & $(6,5,3,2)$ & 1 \\
+DPCache & $(6,5,4,2)$ & 100 \\
+Exact DP & $(6,5,3,2)$ & 1 \\
+Brute force & $(6,5,3,2)$ & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two candidate schedules are listed in Table~\ref{tab:example_schedule}. On this example, the equally spaced schedule and greedy attain the optimal schedule, while DPCache performs worst (Table~\ref{tab:example_methods}).
+
+\subsection{Improving DPCache}
+
+An improved DP is proposed, hereafter referred to as ``Exact DP''.
+
+The last two key steps are placed in the state. Let $D[m,i,j]$ be the minimum cumulative cost of a partial schedule ending at $i,j$ with exactly $m$ key steps, and let $\mathrm{Prev}[m,i,j]$ be the previous key step achieving $D[m,i,j]$.
+
+The fixed prefix in the schedule is $t_m=T-m+1$, $1\le m\le M$, whose cost is the choice-independent constant $J_{\mathrm{prefix}}$. The initial state is
+\begin{equation}
+D[M,i,j]=
+\begin{cases}
+J_{\mathrm{prefix}}, & (i,j)=(T-M+2,\,T-M+1),\\
++\infty, & \text{otherwise}
+\end{cases}
+\end{equation}
+For $m=M,M+1,\dots,K-1$, $j=K-m+1,\dots,T-m+1$, and $k=K-m,\dots,j-1$, the transition is
+\begin{equation}
+D[m+1,j,k]=\min_{i>j}\left(D[m,i,j]+C[i,j,k]\right)
+\end{equation}
+\begin{equation}
+\mathrm{Prev}[m+1,j,k]=\argmin_{i>j}\left(D[m,i,j]+C[i,j,k]\right)
+\end{equation}
+Finally, all pairs of last two key steps are enumerated and the sentinel segment is appended:
+\begin{equation}
+(i^*,j^*)=\argmin_{i>j}\left(D[K,i,j]+C[i,j,0]\right)
+\end{equation}
+The schedule is given by backtracking:
+\begin{equation}
+\begin{aligned}
+t_{K-1}&=i^*,\quad t_K=j^*,\\
+t_{m-2}&=\mathrm{Prev}[m,t_{m-1},t_m],\quad m=K,K-1,\dots,M+1
+\end{aligned}
+\end{equation}
+
+\textbf{Correctness proof.} The proof proceeds by induction on $m$. Let an optimal partial schedule end at $i,j$ with $m$ key steps, and let its previous key step be $h$. After removing $j$, the first $m-1$ steps end at $h,i$. If another cheaper prefix to $h,i$ existed, replacing the prefix would yield a smaller total cost, contradicting optimality. Therefore the optimal partial schedule has optimal substructure, and the recurrence enumerates all possible $h$ to obtain $D[m,i,j]$. The induction base is given by the fixed leading steps. Finally, enumerating all pairs of last two key steps and adding the sentinel segment yields the global optimum. \hfill$\square$
+
+\textbf{Time complexity analysis.} Exact DP has $O(KT^2)$ states $(m,i,j)$, and each state enumerates $O(T)$ values of $k<j$. The total number of transitions is $O(KT^3)$. Table $D$ and the predecessor table each occupy $O(KT^2)$ space, and backtracking takes $O(K)$.
+
+\section{Experiments}
+
+\subsection{Environment and Baselines}
+
+Experiments were run on Ubuntu 24.04.5 LTS with Linux kernel version 5.15.167.4-microsoft-standard-WSL2, an Intel Core i7-14700 processor with 20 logical cores, and 32 GiB of memory. The software environment is Python 3.15.2, NumPy 2.5.5, and Matplotlib 3.11.2.
+
+Three comparison methods were implemented:
+
+\begin{itemize}
+    \item Equally spaced fixed schedule: besides the first $M$ fixed key steps, the remaining $K-M$ steps are obtained by rounding the equally spaced positions on the interval $(0,T-M+1)$, yielding $K-M$ decreasing time steps.
+    \item Greedy schedule: starting from the fixed prefix, at each step choose, among the feasible next key steps, the one with the smallest current segment cost $C[i,j,k]$.
+    \item Brute force: enumerate all valid schedules and return the one minimizing the objective function.
+\end{itemize}
+
+The time complexities of the equally spaced schedule, greedy schedule, and brute force are $O(K)$, $O(KT)$, and $O(\binom{T-M}{K-M}K)$, respectively, and their space complexities are all $O(K)$.
+
+\subsection{Accuracy Comparison}
+
+The parameters were set to $T=13$, $K=6$, and $M=2$, with 8 synthetic feature trajectories of 8 dimensions each. The results are listed in Table~\ref{tab:accuracy}, and the key-step selections are shown in Figure~\ref{fig:synthetic_schedule}.
+
+\begin{table}[tbp]
+\centering
+\caption{Comparison of methods with $T=13$, $K=6$, $M=2$.}
+\label{tab:accuracy}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcc}
+\toprule
+Method & Schedule & Total cost \\
+\midrule
+Equally spaced fixed schedule & $(13,12,10,7,5,2)$ & 46.184 \\
+Greedy & $(13,12,11,10,9,8)$ & 77.981 \\
+DPCache & $(13,12,9,7,4,2)$ & 43.401 \\
+Exact DP & $(13,12,8,6,4,2)$ & 42.855 \\
+Brute force & $(13,12,8,6,4,2)$ & 42.855 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[tbp]
+\centering
+\includegraphics[width=\textwidth]{../results/figures/synthetic_schedule.png}
+\caption{Key-step selection of each method. Each row is one schedule, dots mark the key-step positions, and the numbers on the color bars are the segment costs $C[i,j,k]$. Exact DP and brute force coincide.}
+\label{fig:synthetic_schedule}
+\end{figure*}
+
+To observe whether a single calibration result is representative, 8 synthetic trajectories were generated for each of 20 random seeds, and the same comparison was repeated. The results are shown in Figure~\ref{fig:baseline_comparison}.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{../results/figures/baseline_comparison.png}
+\caption{Total cost of each method relative to Exact DP on 20 groups of calibration trajectories. The left panel shows the near-optimal region and the right panel shows greedy. Dots are single-group results and diamonds are means.}
+\label{fig:baseline_comparison}
+\end{figure}
+
+Similar trends are observed with different time-step parameters (Table~\ref{tab:params}).
+
+\begin{table}[tbp]
+\centering
+\caption{Comparison of methods under different time-step parameters.}
+\label{tab:params}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lcccc}
+\toprule
+Parameters & Equally spaced & Greedy & DPCache & Exact DP \\
+\midrule
+$T=7,K=4,M=2$ & 35.684 & 41.271 & 34.175 & 34.107 \\
+$T=8,K=4,M=2$ & 39.111 & 47.191 & 37.744 & 37.683 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Performance Comparison}
+
+With $M=3$ fixed, $T$ and $K$ were varied respectively on monotone random cost tensors, and the median of three timings was taken each time. The results are shown in Figure~\ref{fig:runtime_scaling}.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{../results/figures/runtime_scaling.png}
+\caption{Runtime as a function of $T$ and $K$. Log-log coordinates.}
+\label{fig:runtime_scaling}
+\end{figure}
+
+On log-log coordinates, the fitted slope of DPCache's runtime with respect to $T$ is 2.11, corresponding to $O(T^2)$. That of Exact DP is 3.06, corresponding to $O(T^3)$. When $K$ varies at fixed $T$, the fitted slopes of the two curves are 1.09 and 1.02, respectively, both growing linearly with $K$.
+
+\section{Conclusion}
+
+DPCache is lower than the equally spaced schedule in most cases and always lower than greedy, while Exact DP agrees with brute force. Under small-scale settings, the average cost of DPCache remains lower than that of the equally spaced schedule and greedy.
+
+On random cost tensors, DPCache and Exact DP give different schedules on some instances. Exact DP always agrees with brute force, showing that placing the last two key steps in the state suffices to recover the global optimum. In terms of runtime, DPCache grows more gently, and the time cost of Exact DP grows faster with scale, but it remains usable at the scale of offline calibration.
+
+\begin{thebibliography}{1}
+\bibitem{dpcache}
+Bowen Cui, Yuanbin Wang, Huajiang Xu, Biaolong Chen, Aixi Zhang, Hao Jiang, Zhengzheng Jin, Xu Liu, and Pipei Huang. Denoising as Path Planning: Training-Free Acceleration of Diffusion Models with DPCache. In \emph{CVPR}, pages 43632--43642, 2026.
+\end{thebibliography}
+
+\end{document}
