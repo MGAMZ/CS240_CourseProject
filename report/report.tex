@@ -43,7 +43,7 @@
 \begin{document}
 \maketitle
 
-\section{Background}
+\section{Introduction}
 
 Diffusion models generate samples through a reverse denoising process of $T$ time steps, and each time step requires one network forward computation. DPCache formulates sampling acceleration as path planning from $T$ to $0$, performing full computation only at $K$ key time steps and predicting the remaining time steps with cached features.
 
